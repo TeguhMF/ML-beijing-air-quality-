@@ -655,7 +655,6 @@ navigasi = {
     ],
     "Penerapan": [
         st.Page(page_prediksi_tunggal, title="Prediksi Satu Waktu", icon=":material/person_search:"),
-        st.Page(page_prediksi_massal, title="Prediksi Massal (CSV)", icon=":material/upload_file:"),
         st.Page(page_kesimpulan, title="Kesimpulan & Saran", icon=":material/check_circle:"),
     ],
 }
@@ -664,6 +663,9 @@ pg = st.navigation(navigasi)
 
 with st.sidebar:
     st.divider()
+    st.caption("Teguh Maulana Firmansyah (241011401348)")
+    st.caption("Sahrul Hidayat (241011401344)")
+    st.caption("M.Naufal Dzakawan (241011401351)")
     st.caption("Tugas Machine Learning\nTeknik Informatika, Universitas Pamulang")
 
 pg.run()
