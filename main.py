@@ -285,6 +285,94 @@ def page_beranda():
         st.bar_chart(dist, color="#3B82F6")
 
 
+def page_penjelasan_proyek():
+    st.markdown(
+        """
+        <div class="hero-box">
+            <h2>Dokumentasi & Penjelasan Menyeluruh Proyek</h2>
+            <p>Panduan lengkap arsitektur sistem, metodologi Machine Learning, formulasi evaluasi, dan fungsi setiap modul pada aplikasi Beijing Air Quality ML.</p>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    st.subheader("1. Latar Belakang & Tujuan Sistem")
+    st.markdown(
+        r"""
+        Partikulat halus **PM2.5** (partikel udara berukuran $\le 2,5$ mikrometer) merupakan indikator utama polusi udara yang berdampak langsung pada kesehatan pernapasan. 
+        Proyek ini membangun sistem **End-to-End Machine Learning** berbasis web untuk:
+        - Menganalisis pola fluktuasi konsentrasi PM2.5 terhadap kondisi meteorologi (suhu, titik embun, tekanan udara, kecepatan angin, dan arah angin).
+        - Membandingkan performa empat algoritma regresi untuk mendapatkan model prediksi paling akurat.
+        - Menyediakan antarmuka prediksi interaktif baik untuk simulasi tunggal maupun pemrosesan data massal (*batch processing*).
+        """
+    )
+
+    st.divider()
+    st.subheader("2. Arsitektur & Teknologi yang Digunakan")
+    c1, c2, c3 = st.columns(3)
+    with c1:
+        st.info("**Frontend & UI Framework**\n- **Streamlit** (`st.navigation` Multi-Page)\n- Custom CSS Tema *Midnight Black & Electric Blue*\n- **Matplotlib** untuk visualisasi statistik")
+    with c2:
+        st.info("**Pengolahan Data & Reduksi**\n- **Pandas & NumPy** (26.304 observasi per jam)\n- Audit *Missing Values* & Deteksi *Outlier* (IQR)\n- *One-Hot Encoding*, *StandardScaler*, & **PCA**")
+    with c3:
+        st.info("**Pemodelan Machine Learning**\n- **Scikit-Learn** (Split 80% Train : 20% Test)\n- Komparasi 4 Model Regresi\n- *Caching* (`@st.cache_data` & `@st.cache_resource`)")
+
+    st.divider()
+    st.subheader("3. Penjelasan Tahapan Pipeline Machine Learning")
+    with st.expander("A. Pembangkitan Dataset & Klasifikasi Kategori Udara", expanded=True):
+        st.markdown(
+            r"""
+            - **Dataset:** Terdiri dari **26.304 baris** rekaman meteorologi per jam (periode 2024–2026) yang memodelkan pola musiman (*sinusoidal*), variasi harian (*diurnal*), serta pengaruh arah angin (`NW`, `NE`, `SE`, `cv`) terhadap akumulasi PM2.5.
+            - **Klasifikasi Otomatis (ISPU/AQI):** Nilai prediksi numerik PM2.5 dikategorikan otomatis ke dalam 4 tingkat kualitas udara:
+              - **Baik:** $\le 50\ \mu\text{g/m}^3$
+              - **Sedang:** $51 - 100\ \mu\text{g/m}^3$
+              - **Tidak Sehat:** $101 - 200\ \mu\text{g/m}^3$
+              - **Berbahaya:** $> 200\ \mu\text{g/m}^3$
+            """
+        )
+
+    with st.expander("B. Preprocessing & Reduksi Dimensi (PCA)"):
+        st.markdown(
+            r"""
+            - **Deteksi Outlier (Metode IQR):** Menggunakan batas bawah $Q_1 - 1,5 \times \text{IQR}$ dan batas atas $Q_3 + 1,5 \times \text{IQR}$. *Outlier* alami tetap dipertahankan agar model mampu mengenali lonjakan polusi ekstrem.
+            - **One-Hot Encoding:** Mengubah fitur kategorikal arah angin (`cbwd`) menjadi 4 kolom biner (`cbwd_NE`, `cbwd_NW`, `cbwd_SE`, `cbwd_cv`).
+            - **StandardScaler & PCA:** Menyamakan skala 6 fitur numerik ($\mu = 0, \sigma = 1$) sebelum diekstraksi menggunakan *Principal Component Analysis* (PCA) untuk melihat proporsi variansi dan proyeksi sebaran data pada bidang 2 dimensi (`PC1` vs `PC2`).
+            """
+        )
+
+    with st.expander("C. Empat Algoritma Regresi & Metrik Evaluasi"):
+        st.markdown(
+            r"""
+            1. **Gradient Boosting Regressor:** Membangun pohon keputusan secara bertahap (*sequential*) untuk memperbaiki residual/kesalahan prediksi model sebelumnya.
+            2. **Random Forest Regressor:** Menggabungkan banyak pohon keputusan secara paralel (*bagging*) sehingga stabil terhadap variansi data.
+            3. **Decision Tree Regressor:** Memecah ruang fitur berdasarkan aturan ambang batas (*threshold*) non-linear.
+            4. **Linear Regression:** Model pembanding (*baseline*) yang memetakan hubungan linear antar variabel.
+
+            **Metrik Evaluasi Model:**
+            - **MAE (*Mean Absolute Error*):** Rata-rata selisih absolut antara nilai aktual dan prediksi ($\mu\text{g/m}^3$).
+            - **RMSE (*Root Mean Squared Error*):** Akar dari rata-rata kuadrat kesalahan; lebih sensitif terhadap kesalahan prediksi besar.
+            - **$R^2$ Score (*Koefisien Determinasi*):** Mengukur seberapa baik model menjelaskan variansi data target (mendekati $1,0$ berarti semakin akurat).
+            """
+        )
+
+    st.divider()
+    st.subheader("4. Peta Fungsi Seluruh Halaman Aplikasi")
+    tabel_halaman = pd.DataFrame([
+        {"Grup Menu": "Pengantar", "Nama Halaman": "Beranda", "Fungsi Utama": "Ringkasan metrik utama dataset, alur kerja sistem, dan grafik proporsi kategori udara."},
+        {"Grup Menu": "Pengantar", "Nama Halaman": "Penjelasan Proyek", "Fungsi Utama": "Dokumentasi lengkap arsitektur, metodologi ML, rumus metrik, dan panduan aplikasi."},
+        {"Grup Menu": "Pengantar", "Nama Halaman": "Tentang Dataset", "Fungsi Utama": "Kamus variabel, statistik deskriptif, pratinjau data mentah, dan unduh dataset penuh."},
+        {"Grup Menu": "Pengantar", "Nama Halaman": "Eksplorasi Data (EDA)", "Fungsi Utama": "Filter interaktif tahun/bulan/angin, grafik tren (jam/harian/bulanan), dan heatmap korelasi."},
+        {"Grup Menu": "Pengolahan & Model", "Nama Halaman": "Preprocessing", "Fungsi Utama": "Audit missing values, tabel kalkulasi IQR, boxplot outlier, One-Hot Encoding, dan StandardScaler."},
+        {"Grup Menu": "Pengolahan & Model", "Nama Halaman": "Reduksi Dimensi (PCA)", "Fungsi Utama": "Tabel rasio variansi, Scree Plot kumulatif, dan scatter plot proyeksi 2D (PC1 vs PC2)."},
+        {"Grup Menu": "Pengolahan & Model", "Nama Halaman": "Modelling & Evaluasi", "Fungsi Utama": "Komparasi skor MAE, RMSE, R², waktu latih 4 algoritma, serta grafik Feature Importance."},
+        {"Grup Menu": "Penerapan", "Nama Halaman": "Prediksi Satu Waktu", "Fungsi Utama": "Form simulasi cuaca real-time untuk membandingkan hasil prediksi keempat algoritma sekaligus."},
+        {"Grup Menu": "Penerapan", "Nama Halaman": "Prediksi Massal (CSV)", "Fungsi Utama": "Unggah file CSV eksternal untuk prediksi batch otomatis dan unduh hasilnya."},
+        {"Grup Menu": "Penerapan", "Nama Halaman": "Simulasi Data Massal", "Fungsi Utama": "Uji performa dan distribusi prediksi skala besar (1.000–10.000 baris) dalam satu klik."},
+        {"Grup Menu": "Penerapan", "Nama Halaman": "Kesimpulan & Saran", "Fungsi Utama": "Rangkuman temuan utama analisis dan rekomendasi pengembangan sistem ke depan."},
+    ])
+    st.dataframe(tabel_halaman, use_container_width=True, hide_index=True)
+
+
 def page_tentang_dataset():
     st.title("Tentang Dataset Beijing PM2.5")
     st.caption("Struktur variabel, statistik deskriptif, dan tabel data lengkap")
@@ -720,6 +808,7 @@ def page_kesimpulan():
 navigasi = {
     "Pengantar": [
         st.Page(page_beranda, title="Beranda", icon=":material/home:", default=True),
+        st.Page(page_penjelasan_proyek, title="Penjelasan Proyek", icon=":material/menu_book:"),
         st.Page(page_tentang_dataset, title="Tentang Dataset", icon=":material/database:"),
         st.Page(page_eda, title="Eksplorasi Data (EDA)", icon=":material/bar_chart:"),
     ],
