@@ -573,48 +573,98 @@ def page_prediksi_tunggal():
 
 
 def page_prediksi_massal():
-    st.title("Prediksi Massal (CSV)")
-    st.caption("Unggah file CSV berisi data cuaca untuk memprediksi konsentrasi PM2.5 secara batch")
+    st.title("Prediksi Massal (Batch Processing)")
+    st.caption("Pemrosesan prediksi konsentrasi PM2.5 berskala besar (ratusan hingga ribuan data sekaligus)")
 
-    template_df = df[["month", "hour", "DEWP", "TEMP", "PRES", "Iws", "cbwd"]].head(25)
-    st.download_button(
-        "Unduh Contoh Template CSV (25 Baris)",
-        data=template_df.to_csv(index=False).encode("utf-8"),
-        file_name="template_prediksi_pm25.csv",
-        mime="text/csv",
+    # 1. Unduh Template Uji Massal (1.000 Baris)
+    template_df = df[["month", "hour", "DEWP", "TEMP", "PRES", "Iws", "cbwd"]].sample(1000, random_state=42).reset_index(drop=True)
+    
+    c_top1, c_top2 = st.columns([1.2, 1])
+    with c_top1:
+        algo_batch = st.selectbox("Pilih Model untuk Prediksi Massal:", pipeline["eval_df"]["Algoritma"].tolist())
+    with c_top2:
+        st.markdown("<br>", unsafe_allow_html=True)
+        st.download_button(
+            "Unduh Template CSV Massal (1.000 Baris)",
+            data=template_df.to_csv(index=False).encode("utf-8"),
+            file_name="template_prediksi_massal_1000.csv",
+            mime="text/csv",
+            use_container_width=True,
+        )
+
+    st.divider()
+
+    # 2. Dua Sumber Input: Upload CSV atau Simulasi Langsung 1.000 Baris
+    sumber_data = st.radio(
+        "Pilih Sumber Data Uji Massal:",
+        options=["Unggah Berkas CSV Sendiri", "Gunakan Simulasi Dataset Uji Massal (1.000 Baris)"],
+        horizontal=True,
     )
 
-    algo_batch = st.selectbox("Pilih Model untuk Prediksi Massal:", pipeline["eval_df"]["Algoritma"].tolist())
-    uploaded = st.file_uploader("Unggah File CSV (Wajib memiliki kolom: month, hour, DEWP, TEMP, PRES, Iws, cbwd)", type=["csv"])
+    df_input_batch = None
 
-    if uploaded is not None:
-        df_up = pd.read_csv(uploaded)
+    if sumber_data == "Unggah Berkas CSV Sendiri":
+        uploaded = st.file_uploader(
+            "Unggah File CSV (Wajib memiliki kolom: month, hour, DEWP, TEMP, PRES, Iws, cbwd)",
+            type=["csv"],
+        )
+        if uploaded is not None:
+            df_input_batch = pd.read_csv(uploaded)
+    else:
+        jumlah_sampel = st.slider("Jumlah Baris Data Massal yang Diproses:", min_value=250, max_value=5000, value=1000, step=250)
+        df_input_batch = df[["month", "hour", "DEWP", "TEMP", "PRES", "Iws", "cbwd"]].sample(jumlah_sampel, random_state=42).reset_index(drop=True)
+        st.info(f"Menggunakan **{jumlah_sampel:,} baris** data cuaca acak sebagai simulasi pengujian massal.")
+
+    # 3. Eksekusi Batch Prediction & Visualisasi Ringkasan
+    if df_input_batch is not None:
         kolom_wajib = {"month", "hour", "DEWP", "TEMP", "PRES", "Iws", "cbwd"}
-        if not kolom_wajib.issubset(set(df_up.columns)):
+        if not kolom_wajib.issubset(set(df_input_batch.columns)):
             st.error(f"Kolom tidak lengkap! Pastikan file memiliki kolom: {', '.join(sorted(kolom_wajib))}")
             st.stop()
 
-        X_batch = pd.get_dummies(df_up[["month", "hour", "DEWP", "TEMP", "PRES", "Iws", "cbwd"]], columns=["cbwd"])
+        t_mulai = time.time()
+        X_batch = pd.get_dummies(df_input_batch[["month", "hour", "DEWP", "TEMP", "PRES", "Iws", "cbwd"]], columns=["cbwd"])
         for col in pipeline["feature_cols"]:
             if col not in X_batch.columns:
                 X_batch[col] = 0
         X_batch = X_batch[pipeline["feature_cols"]]
 
         preds = pipeline["models"][algo_batch]["estimator"].predict(X_batch)
-        df_hasil = df_up.copy()
+        waktu_proses = time.time() - t_mulai
+
+        df_hasil = df_input_batch.copy()
         df_hasil["Prediksi_PM2.5"] = np.round(preds, 2)
         df_hasil["Kategori_Prediksi"] = [klasifikasi_pm25(v) for v in preds]
 
-        st.success(f"Berhasil memproses prediksi untuk **{len(df_hasil)} baris data**.")
-        st.dataframe(df_hasil, use_container_width=True)
+        st.success(f"Selesai memprediksi **{len(df_hasil):,} baris data** dalam **{waktu_proses:.3f} detik** menggunakan `{algo_batch}`.")
+
+        # Ringkasan Metrik Hasil Prediksi Massal
+        m1, m2, m3, m4 = st.columns(4)
+        persen_bahaya = (df_hasil["Kategori_Prediksi"].isin(["Tidak Sehat", "Berbahaya"]).sum() / len(df_hasil)) * 100
+
+        m1.metric("Total Data Diproses", f"{len(df_hasil):,} baris", f"{waktu_proses:.3f} detik")
+        m2.metric("Rata-rata PM2.5 Prediksi", f"{df_hasil['Prediksi_PM2.5'].mean():.1f} µg/m³")
+        m3.metric("Prediksi Tertinggi", f"{df_hasil['Prediksi_PM2.5'].max():.1f} µg/m³")
+        m4.metric("Proporsi Tidak Sehat/Berbahaya", f"{persen_bahaya:.1f}%", delta_color="inverse")
+
+        # Grafik Distribusi & Tabel Hasil
+        g_col, t_col = st.columns([1, 1.4])
+        with g_col:
+            st.markdown("**Distribusi Kategori Hasil Prediksi Massal**")
+            urutan_kat = ["Baik", "Sedang", "Tidak Sehat", "Berbahaya"]
+            dist_batch = df_hasil["Kategori_Prediksi"].value_counts().reindex(urutan_kat, fill_value=0)
+            st.bar_chart(dist_batch, color="#3B82F6")
+
+        with t_col:
+            st.markdown("**Pratinjau Hasil Prediksi (200 Baris Pertama)**")
+            st.dataframe(df_hasil.head(200), use_container_width=True)
 
         st.download_button(
-            "Unduh Hasil Prediksi Massal (CSV)",
+            f"Unduh Seluruh Hasil Prediksi Massal ({len(df_hasil):,} Baris CSV)",
             data=df_hasil.to_csv(index=False).encode("utf-8"),
-            file_name="hasil_prediksi_massal_pm25.csv",
+            file_name=f"hasil_prediksi_massal_{len(df_hasil)}_baris.csv",
             mime="text/csv",
         )
-
 
 def page_kesimpulan():
     st.title("Kesimpulan & Saran")
